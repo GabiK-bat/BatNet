@@ -1,0 +1,480 @@
+---
+title: "BatNet: User Manual"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    theme: flatly
+    highlight: tango
+    self_contained: true
+---
+
+<style>
+.header-section-number::after,
+.toc-section-number::after {
+  content: ".";
+}
+</style>
+
+This manual explains how to install and use BatNet to detect bats and identify bat species in camera-trap images. It is intended to guide users through the complete workflow: loading and processing images, checking the results, correcting detections and identifications, saving output files, and retraining a model when necessary.
+
+# Overview
+
+BatNet is an open-source, deep-learning tool for rapid bat detection and species identification from camera-trap images. The basemodel was developed for 13 Central European bat species or species complexes:
+
+- *Barbastella barbastellus*
+- *Eptesicus serotinus*
+- *Myotis bechsteinii*
+- *Myotis dasycneme*
+- *Myotis daubentonii*
+- *Myotis emarginatus*
+- *Myotis myotis / Myotis blythii*
+- *Myotis brandtii / Myotis alcathoe / Myotis mystacinus*
+- *Myotis nattereri*
+- *Nyctalus noctula*
+- *Pipistrellus pipistrellus / Pipistrellus pygmaeus*
+- *Plecotus auritus / Plecotus austriacus*
+- *Rhinolophus hipposideros / Rhinolophus ferrumequinum*
+
+BatNet identifies bats in camera-trap images in three consecutive steps. 
+First, an object-detection model locates every bat in the image and places a bounding box around it. Second, the image is cropped to each bounding box and a segmentation network removes the surrounding background, helping the model focus on the bat’s visible characteristics rather than site-specific features. 
+Third, the resulting bat crop is identified to species or species complex using an ensemble of three classification networks. Each classifier analyses both the original and a horizontally flipped version of the crop, producing six predictions in total; these predictions are averaged as an ensemble “vote” to generate the final identification and confidence level.
+
+Before using BatNet results for ecological analysis, test the model on a representative sample of manually identified images from the study site. Use this test to check for site-specific detection or classification errors. At a new site, first check whether bats are detected correctly and whether each bounding box fully covers the bat. Poor detection can reduce species-classification accuracy. If detection is consistently poor, retrain the detector for the site before processing the complete dataset.
+
+Retraining only the detector changes how bats are located in an image; it does not change the species classifier. To add a species that is not included in the basemodel, retrain both the detector and classifier using training images from all species that the new model should retain. For details about retraining, see section 12. Retrain BatNet.
+
+## Citation
+
+Krivek G., Gillert A., Harder M., Fritze M., Frankowski K., Timm L., Meyer-Olbersleben L., Freiherr von Lukas U., Kerth G., van Schaik J. (2023). BatNet: a deep learning-based tool for automated bat species identification from camera trap images. *Remote Sensing in Ecology and Conservation*.
+
+[https://zslpublications.onlinelibrary.wiley.com/doi/full/10.1002/rse2.339](https://zslpublications.onlinelibrary.wiley.com/doi/full/10.1002/rse2.339)
+
+# Download and prepare BatNet
+
+Download the latest version from:
+
+[https://github.com/GabiK-bat/BatNet](https://github.com/GabiK-bat/BatNet)
+
+1. Download the BatNet archive from GitHub.
+2. Save it on a local drive where **you have permission to create and modify files**.
+3. Make sure that **the drive has enough free space**. BatNet temporarily caches images on the drive where the program is installed. A local internal drive is preferable to a slow network drive or an external drive with limited free space.
+4. **Unzip the complete archive before running BatNet**. Do not run BatNet from inside the compressed archive.
+
+A manual for distinguishing these species from camera trap images can be also downloaded from [GitHub](ttps://github.com/GabiK-bat/BatNet/blob/main/ID_english_final.pdf)
+
+```{r download-image, echo=FALSE, out.width="100%", fig.align="center"}
+#knitr::include_graphics("USER_MANUAL_BatNet_files/image1.png")
+```
+
+# Run BatNet with Graphical user interface (GUI)
+
+Open the unzipped BatNet folder and double-click `main.bat` file. Two windows will open:
+
+1. The graphical user interface (GUI) in your default web browser.
+2. A Command Prompt window that runs BatNet in the background.
+
+**Keep the Command Prompt window open for the entire session.** Closing it stops BatNet and may cause unsaved processed data to be lost. The Command Prompt also contains detailed diagnostic messages when processing fails.
+
+# Load images
+
+Open the **Files** tab and load the images:
+
+1. Select **Load Input Images** to choose individual images from a folder.
+2. Alternatively, select **Load Input Folder** to load all supported images from the selected folder.
+3. Wait until loading is complete and the image list appears in the GUI.
+
+When loading finishes, the files are listed in the GUI.
+
+```{r loading-image, echo=FALSE, out.width="100%", fig.align="center"}
+#knitr::include_graphics("USER_MANUAL_BatNet_files/image3.png")
+```
+
+## Preserve image order
+
+To preserve the original filename order:
+
+1. Click **Load Input Images**.
+2. Press `Ctrl+A` to select all images in the folder.
+4. Confirm the selection.
+
+Images loaded with **Load Input Folder** may appear in a different order.
+
+## Recommended batch size in the GUI
+
+**Do not load more than approximately 1,000 images in one GUI session.** Larger groups can exhaust memory or disk space because images are cached during processing.
+
+If several images batches are processed consecutively, **close and restart both the browser GUI and Command Prompt between sessions.** This clears the cache and reduces the chance of a processing failure. Before closing the browser GUI and Command Prompt, **do not forget to save your current results**.
+
+# Configure settings
+
+Open the **Settings** tab and review:
+
+1. **Active model** - the model used for processing. The default is `basemodel`.
+2. **Known classes** - the species or species complexes that the selected model can identify.
+3. **Confidence threshold** - predictions below this value receive an unsure flag. The default is 70%, but it can be adjusted based on need for accuracy and site specific characteristics
+4. **Bounding-box coordinates** - choose whether coordinates should be included in the final CSV output. The default is no. This option is only an added function for specialised uses and not required for saving the bounding box annotations as JSON files.
+5. Save the settings or cancel the changes.
+
+```{r settings-image, echo=FALSE, out.width="100%", fig.align="center"}
+#knitr::include_graphics("USER_MANUAL_BatNet_files/image4.png")
+```
+
+# Process images
+
+Process the loaded images using one of the following options:
+
+1. Click the small triangle beside a filename to process one image.
+2. Click **Process All** to process every loaded image.
+
+After processing, detected species and confidence values appear under **Detected Bats**.
+
+```{r processing-image, echo=FALSE, out.width="100%", fig.align="center"}
+#knitr::include_graphics("USER_MANUAL_BatNet_files/image5.png")
+```
+
+## Understand the flags
+
+The **Flags** column indicates records that require attention:
+
+| Flag | Meaning |
+|:--- |:---|
+| White flag | Empty image: no bat was detected. |
+| Black flag | Unsure identification: confidence is below the selected threshold. |
+| Checkered flag | Multiple bats were detected in the image. |
+
+Flags help prioritize manual review, but high-confidence records and unflagged images can still contain errors.
+
+# Review detections and identifications
+
+Click a filename or species identification to open the original image. Each detected bat is shown with a bounding box and species label. Hover over the label to display confidence information.
+
+```{r review-image, echo=FALSE, out.width="100%", fig.align="center"}
+#knitr::include_graphics("USER_MANUAL_BatNet_files/image6.png")
+```
+
+## Edit a detection
+
+1. Remove an incorrect detection by clicking the red `X` beside its species label.
+2. Resize a bounding box by dragging its lower-right corner.
+3. Move a bounding box using the grey square in its center.
+
+## Image-review toolbar
+
+Four icons appear above an opened image:
+
+1. **Process again** - the black triangle processes the image again.
+2. **View controls** - the eye shows or hides bounding boxes and allows brightness adjustment.
+3. **Add bounding box** - draw a box around a missed bat and assign a species from the menu or by typing its name.
+4. **Help** - the question mark displays keyboard and mouse controls.
+
+Use the following controls when inspecting an image:
+
+- Hold `Shift` and drag to move the image.
+- Hold `Shift` and use the mouse wheel to zoom.
+- Hold `Shift` and double-click to reset the image.
+- Hold `Ctrl` and slide the brightness bar to adjust image brightness in all images.
+
+## Recommended manual checks
+
+Before using the results:
+
+1. Check all identifications below the confidence threshold and correct them where necessary. The confidence threshold may depending on the goal of the study.
+2. Double-check rare or unexpected species, even when confidence is above the threshold.
+3. Review empty images. If a bat was missed, draw a bounding box and assign the correct species.
+4. Review images with multiple detections. Ideally, keep only the bat that triggered the light barrier/camera and remove background bats. If the triggering bat is unclear, or several bats passed together, retain all relevant detections.
+5. At a new site, check that bounding boxes fully cover bats and do not consistently include irrelevant background areas.
+
+When an identification is manually corrected, its confidence is set to 100%. After the image was checked and the ID has been confirmed, the black flag can be removed.
+
+However, keeping the black flag in these cases allows manually corrected records to be found later by filtering for confidence equal to 100% with the black flag still present.
+
+# Add metadata
+
+Metadata are optional. Open **Metadata** and enter the fields that are relevant to the dataset:
+
+1. Site name
+2. Site location
+3. Person responsible for the site
+4. Country
+5. Latitude and longitude
+6. Camera ID
+7. Other notes
+
+Saved metadata are included at the beginning of the output CSV file.
+
+```{r metadata-image, echo=FALSE, out.width="100%", fig.align="center"}
+#knitr::include_graphics("USER_MANUAL_BatNet_files/image7.png")
+```
+
+# Save results
+
+Open the **Download** menu and save the required output:
+
+1. Select **Download CSV** to save identifications and metadata.
+2. Select **Download Annotations** to save bounding boxes and labels as JSON files for retraining or have the ability to manually review the results in the future.
+
+The default CSV filename is `detected_bats.csv`. Annotation files use the image filename with a `.json` extension.
+
+**Keep the CSV identifications together with the corresponding image set and the JSON annotation files, along with a short ReadMe file that contains the used model name, confidence threshold, and optionally notes about manual review.**
+
+```{r download-results-image, echo=FALSE, out.width="100%", fig.align="center"}
+#knitr::include_graphics("USER_MANUAL_BatNet_files/image8.png")
+```
+
+## CSV output columns
+
+The output contains:
+
+| Column | Meaning |
+|:---|:---|
+| File name | Name of the processed image. |
+| Date | Date stored in the image metadata. |
+| Time | Time stored in the image metadata. |
+| Flag | No flag, empty, multiple, or unsure. |
+| Multiple | Indicates whether multiple bats were detected. |
+| Species | Full Latin species or species-complex name. |
+| Code | Four-letter species code. |
+| Confidence level | Confidence on a scale from 0 to 1. |
+
+Bounding-box coordinates are included only when enabled in **Settings**.
+
+# Run BatNet in batch mode on Windows
+
+Batch mode processes all matching images without manual interaction in the GUI.
+
+**WARNING: If you are processing the images in batch mode, the annotations will not be saved as JSON files and there will be no option for reviewing identifications at a later date in the GUI.**
+
+**Running analysis without any manual review not recommended for most datasets.**
+
+If you want to run analysis in batch mode:
+1. Open Command Prompt as Administrator.
+2. Navigate to the unzipped BatNet folder containing `main.bat`. For example:
+
+```text
+cd C:\BatNet
+```
+
+3. Run `main.bat` with an input pattern (image file format, e.g. jpg) and output CSV path. Put paths containing spaces in quotation marks.
+
+```text
+main.bat --input="C:\Camera_trap\Site\2025_Jan\**\*.jpg" --output="C:\Camera_trap\Site\Site_2025_Jan_BatNet_ID.csv"
+```
+
+The input pattern processes matching image files in the target folder and its subfolders.
+
+## Optional batch settings
+
+Batch mode also allows you to specify:
+
+1. The active model
+2. The confidence threshold
+3. Whether bounding-box coordinates should be exported. Note that is only an added function for specialised uses. 
+
+If these arguments are omitted, BatNet uses its defaults: `basemodel`, confidence threshold 70%, and no bounding-box coordinate export. Run the following command to see the currently supported arguments:
+
+```text
+main.bat --help
+```
+
+# Decide whether retraining is needed
+
+## Retrain only the detector
+
+Retrain the detector when bats are not located reliably at a new site, for example when bounding boxes **completely miss bats, cut off part of the bat or include too much background.**
+
+Detector retraining changes how BatNet finds bats, not how it assigns species. Nevertheless, better detection generally improves classification because the classifier receives a more accurate crop of the bat.
+
+## Retrain detector and classifier
+
+**In most cases only retraining the detector is advised. Retrain both models only when the model must identify a species that is not included in the basemodel.**
+
+**The training dataset must include a balanced image set of every species that the new model should continue to identify.** If a species is omitted, the retrained model will lose its ability to recognize that species.
+
+For example, Krivek et al. (2023) successfully expanded the basemodel with a new species using approximately 60 annotations for a new species and 40-50 annotations for every original species in the basemodel. This is an example from that study, not a universal minimum. Performance depends on image diversity, annotation quality, class balance, and study conditions. **Always evaluate the final model on independent manually identified images.**
+
+# Retrain BatNet
+
+## Step 1: Load training images
+
+Under **Files**, select **Load Input Images** or **Load Input Folder**. The same image-order and GUI batch-size recommendations apply as during normal processing.
+
+## Step 2: Create or load annotations
+
+Annotations can be created from scratch or produced by correcting the bounding boxes created by the basemodel of BatNet.
+
+For **detector-only retraining**, species labels are not used. You need to label both bats and non-bat examples.
+
+If you are doing it from scratch, label all bats as one bat class (`Bat`) and label some background objects as `Not-A-Bat`.
+
+If you are using the initial BatNet bounding boxes, then you can keep the bat species labels, just correct the positioning and size of the bounding box, if needed. If a bat was completely missed, add a bounding box and a species label. Additionally label some background objects as `Not-A-Bat`.
+
+
+For **classifier retraining**, check and correct every bounding box if neeeded. They should cover the entire bat in an image, every bat in the image should have the correct species-level label. Additionally label some background objects as `Not-A-Bat`.
+
+
+To load existing annotations:
+
+1. Open **Files**.
+2. Select **Load Annotations**.
+3. Select the JSON files corresponding to the loaded images.
+4. You can either select the JSON zip file or if you can select specific JSON files. If JSON files are hidden in the file-selection window, select **Show all file types**.
+
+## Step 3: Select classes
+
+Open the **Training** tab and assign the annotation labels:
+
+1. **Classes of Interest** - species the model should identify.
+2. **Unknown classes** - bats that could not be identified by a human, such as `Bat_unknown`.
+3. **Rejected classes** - humans, birds, equipment, or other non-bat objects, such as `Not-A-Bat`.
+
+```{r classes-image, echo=FALSE, out.width="100%", fig.align="center"}
+#knitr::include_graphics("USER_MANUAL_BatNet_files/image9.png")
+```
+
+## Step 4: Configure and start training
+
+1. Choose whether to retrain only the detector or both detector and classifier.
+2. Review the annotation counts by class.
+3. Set the learning rate. The default is 0.001.
+4. Set the number of epochs. The default is 10.
+5. Click **Start training**.
+
+Detector annotation counts are summarized as bats and non-bats. Classifier annotation counts are summarized by species.
+
+Training may take hours or days depending on the number and size of images and the available hardware. **When training finishes, manually save the model.** To use it, select it as the **Active model** under **Settings**.
+
+```{r training-images, echo=FALSE, out.width="100%", fig.align="center"}
+#knitr::include_graphics(c("USER_MANUAL_BatNet_files/image10.png", "USER_MANUAL_BatNet_files/image11.png"))
+```
+
+## Step 5: Test the retrained model
+
+**Evaluate detector and classifier performance on a separate representative set of manually identified images that was not used for training.** Repeat the recommended manual checks before using the output for ecological inference.
+
+# Recommended workflow
+
+1. Download and unzip BatNet on a local drive with sufficient free space.
+2. Test the basemodel on a representative manually identified subset.
+3. Check detection quality before assessing species identifications.
+4. Load no more than approximately 1,000 images per GUI session.
+5. Configure the model, threshold, and output options.
+6. Process images and review flagged, rare, empty, and multiple-detection records.
+7. Add optional metadata.
+8. Download the corrected identifications (CSV) and annotations (JSON).
+9. Restart BatNet between large GUI sessions (>1,000 images) to clear cached data.
+10. Retrain only when site-specific testing shows that it is necessary.
+
+# Limitations
+
+- The basemodel was trained on white-flash colour camera-trap images. Detection may still work on infrared or black-and-white images, but species-classification accuracy can decrease substantially.
+- Detection quality directly affects species-classification quality.
+- Performance can change at new sites, with new camera settings, or with different image types.
+- A retrained model must be tested independently before ecological use.
+
+# FAQ - Frequently asked questions
+
+## What should I do if image processing fails in the GUI?
+
+A generic **Processing failed** message in the graphical user interface (GUI) is often caused by insufficient memory or free disk space. Check the Command Prompt window for the detailed error.
+
+To reduce failures:
+
+1. Run BatNet from a local drive with sufficient free space.
+2. Process no more than approximately 1,000 images in one GUI session.
+3. Close other memory-intensive programs.
+4. Close and restart BatNet between sessions to clear cached data.
+
+## How many images can I safely load into the GUI?
+
+Approximately 1,000 images per session is recommended to be loaded in the graphical user interface (GUI). The safe number can be lower for very large images or computers with limited memory and disk space.
+
+## Why does the GUI show only a generic error?
+
+The graphical user interface (GUI) displays a short summary. Detailed errors and warnings are printed in the Command Prompt used to launch BatNet. These messages can identify memory, disk-space, image-format, or file-access problems.
+
+## Does BatNet work with black-and-white or infrared photographs?
+
+The basemodel was trained on white-flash colour images. It may detect bats in black-and-white or infrared images, but classification accuracy is likely to be low. A sufficiently large, manually identified dataset can be used to retrain a model for another image type, but the resulting model must be carefully evaluated.
+
+## Which image formats are supported?
+
+The underlying Python imaging libraries generally support common formats including:
+
+1. JPEG (`.jpg`, `.jpeg`).
+2. PNG (`.png`).
+3. TIFF (`.tif`, `.tiff`).
+4. BMP (`.bmp`).
+5. GIF (`.gif`).
+
+JPEG or JPG is recommended for routine camera-trap processing. Corrupted or unsupported files can cause loading or processing failures.
+
+## What should I manually check before ecological analysis?
+
+Check low-confidence identifications, rare species, empty images, and multiple detections. Confirm that bounding boxes fully cover bats, add missed bats, and remove irrelevant background detections when the triggering bat can be identified.
+
+## Can I mark manually corrected identifications for later review?
+
+Yes. A manually corrected identification receives confidence 100%. If the black flag is retained, later filter for records with confidence 100% and a black flag to find manually corrected cases.
+
+## What should I check at a new study site?
+
+First check detection quality. Bounding boxes should fully cover each bat without consistently cutting off body parts or including large background areas. If detection is poor, retrain a site-specific detector before relying on species identifications.
+
+## What changes when I retrain only the detector?
+
+Only bat location and bounding-box placement change. The species classifier itself is unchanged. Classification can still improve indirectly because it receives better bat crops.
+
+## When must I retrain both detector and classifier?
+
+Retrain both when BatNet must identify a species not included in the original model. Include representative training images for every species that the new model should retain.
+
+## Can BatNet be trained to recognize rings on bats?
+
+Not through the current graphical user interface (GUI) and basemodel. A separate external model could use BatNet bounding boxes and classify bats as ringed or unringed, but this requires a balanced manually labelled dataset and a separate modelling workflow.
+
+## What should I do if `main.bat` does not open BatNet?
+
+First confirm that the complete BatNet archive was unzipped and that `main.bat` is being run from the extracted BatNet folder. Do not run it from inside the compressed archive. If Windows blocks the file, check the security message and allow it only if BatNet was downloaded from the official GitHub repository. The Command Prompt window usually shows additional information about missing files or startup errors.
+
+## Why are my images not shown in their original order?
+
+**Load Input Folder** may load images in a different order. To preserve filename order, use **Load Input Images**, select the first image, hold `Shift`, and select the last image. Also use filenames that sort consistently, for example by including the date and time or a zero-padded sequence number.
+
+## Can I change the confidence threshold after processing images?
+
+The threshold determines which predictions receive the unsure flag during processing. If the threshold is changed, process the images again so that the flags reflect the new setting. Changing the threshold does not improve the model or change the underlying prediction; it changes which predictions are highlighted for manual review.
+
+## What should I do when BatNet marks an image as empty but a bat is visible?
+
+Open the image, use the bounding-box tool to draw a box around the missed bat, and assign the correct species. If this occurs repeatedly at the same site, camera position, or image type, test detector performance and consider retraining the detector.
+
+## What should I do with several bats in one image?
+
+Review every bounding box. Ideally retain the bat that caused the trigger and remove unrelated background bats. If the triggering bat cannot be identified, or several bats passed together, retain all relevant detections and apply the same rule consistently across the dataset.
+
+## What is the difference between the CSV and annotation downloads?
+
+The CSV is the main table for analysis and contains filenames, dates, times, flags, species codes, and confidence values. Annotation JSON files store bounding boxes and labels for individual images and are used when reviewing or retraining a model. 
+
+## How do I choose the active model?
+
+Open **Settings**, select the model, and check its **Known classes** before processing. Use the basemodel unless a tested site-specific or expanded model is required. Do not select a retrained model only because it is newer; use it only after confirming that it performs well on independent images.
+
+## Should I use GUI mode or batch mode?
+
+The recommended workflow for preparing data for ecological analysis is to use the graphical user interface (GUI) mode, which allows manual review and correction of the identification. Use batch mode for large datasets when the model and settings have already been very well tested because here no manual corrections are possible. Batch output should still be quality-checked before ecological analysis.
+
+## Why are the date or time columns missing or incorrect in the CSV?
+
+BatNet reads date and time information from the image metadata. If the camera clock was incorrect or the metadata are missing, the CSV can also contain incorrect or missing values. Check camera settings before deployment and verify several output records against the original images before analysis.
+
+## Where should I save the output files?
+
+Save each processed dataset in a dedicated site and period folder. Use a descriptive filename rather than leaving several files named `detected_bats.csv`. Keep the corrected CSV together with the corresponding image set, annotation files and with a short ReadMe file that contains the used model name, confidence threshold, and notes about manual review.
+
+## Can I continue a GUI session after closing BatNet?
+
+Do not assume that an unfinished graphical user interface (GUI) session can be restored. Always download the CSV identification and JSON annotations before closing BatNet. For long datasets, work in small manageable image groups and save the results after each group. Keep the corrected CSV together with the corresponding image set, annotation files and with a short ReadMe file that contains the used model name, confidence threshold, and notes about manual review.
+
