@@ -5,7 +5,7 @@
 **Download latest version**: [BatNet](https://github.com/GabiK-bat/BatNet/releases/download/v2026-09-25/2026-09-25_13h16m21s_BatDetector.zip)  
 **Download**: [Test images](https://github.com/GabiK-bat/BatNet/tree/main/test_images/)  
 **Download**: [Manual species identification guide](https://github.com/GabiK-bat/BatNet/blob/main/ID_english_final.pdf)   
-**Download**: [BatNet User's manual](https://github.com/GabiK-bat/BatNet/blob/main/ReadMe/Extended_USER_MANUAL_BatNet.html)  
+**Download**: Go to [BatNet User's manual](https://github.com/GabiK-bat/BatNet/blob/main/ReadMe/Extended_USER_MANUAL_BatNet.html) and click on 'Download raw file' in the upper right corner.
 
 
 **Citation**:
