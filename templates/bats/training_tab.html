@@ -31,7 +31,10 @@
 <script>
     $('#training-model-type-field .checkbox')
          .checkbox({onChange: _ => {{trainingmodule}}.refresh_tab() } )
+    $('#training-model-type-field #train-detector-checkbox')
          .checkbox('set checked')
+    $('#training-model-type-field #train-classifier-checkbox')
+         .checkbox('set unchecked')
 </script>
 {{ base_training_tab.save_model_field(trainingmodule) | indent }}
 
